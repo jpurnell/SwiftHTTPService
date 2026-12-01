@@ -6,6 +6,9 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **The TLS test helper (`TestTLS`) no longer depends on the machine's umask.** It made its temporary directory with the default mode, so on a host with `umask 002` (Starscream, Linux) SwiftTLSKit refused the key ("the directory ... has mode 0775") and five TLS tests failed with no fault in the package. The directory is now created `0700`, with a test that runs it under `umask 002`. Test code only; no change to the library.
+
 ## [1.2.0] - 2026-11-30
 
 Additive: `RefusalHooks.connection` (failed TLS handshakes and connections closed before a request). No behavior change for a server that does not set it. Not consumed yet by any deployed server; the owner's remote door will count them next.
