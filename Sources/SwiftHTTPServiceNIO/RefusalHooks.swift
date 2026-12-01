@@ -160,14 +160,62 @@ public struct RefusalHooks: Sendable {
     /// Called once for each refusal, before it is written, with who asked and what for: the place to write the log
     /// line for a request the transport refused before any handler or middleware saw it.
     public let record: (@Sendable (RefusalRecord) -> Void)?
+    /// Called at most once for a connection that never read a request: a TLS handshake that failed, or a connection
+    /// that closed before any request was read. It is not called for a connection that read a request (a refused one
+    /// included: ``record`` has that), or for one refused as ``TransportRefusal/busy``.
+    public let connection: (@Sendable (ConnectionRecord) -> Void)?
 
     /// Creates hooks; with none, the transport's fixed refusals are unchanged.
     public init(
         respond: (@Sendable (TransportRefusal) -> Response?)? = nil, observe: (@Sendable (TransportRefusal) -> Void)? = nil,
-        record: (@Sendable (RefusalRecord) -> Void)? = nil
+        record: (@Sendable (RefusalRecord) -> Void)? = nil, connection: (@Sendable (ConnectionRecord) -> Void)? = nil
     ) {
         self.respond = respond
         self.observe = observe
         self.record = record
+        self.connection = connection
+    }
+}
+
+/// A connection-level event that ends a connection before any request was read.
+///
+/// The set may grow in a minor release: a `switch` over it should end in a `default`.
+public enum ConnectionEvent: Sendable, Hashable, CaseIterable, CustomStringConvertible {
+    /// A TLS handshake that did not complete: junk on the port, a failed negotiation (trust, protocol, ALPN), or a
+    /// close, reset or ``Limits/idleTimeout`` before it finished.
+    case tlsHandshakeFailed
+    /// A connection that was established (plaintext accepted, or the TLS handshake completed) and ended before any
+    /// request was read: a port scanner, or a client that connects and drops.
+    case closedEarly
+
+    /// The stable, machine-readable code.
+    public var description: String {
+        switch self {
+        case .tlsHandshakeFailed: "tls_handshake_failed"
+        case .closedEarly: "closed_early"
+        }
+    }
+}
+
+/// What the transport tells a server about a connection that never read a request: the kind and who it was.
+///
+/// Nothing the peer sent is in it: no bytes, no error text, no server name, no certificate.
+public struct ConnectionRecord: Sendable, Hashable {
+    /// What happened.
+    public let kind: ConnectionEvent
+    /// The socket's peer, if the transport knows it.
+    public let peerAddress: String?
+    /// The client, as a trusted proxy reported it (see ``ServiceConfiguration/Forwarding``): the peer if none did.
+    public let remoteAddress: String?
+    /// The version of HTTP the TLS handshake negotiated, if it completed; nil for a failed handshake or plaintext.
+    public let httpVersion: HTTPProtocolVersion?
+
+    /// Creates a record. The transport makes these; a server's tests make them to exercise the function it gives
+    /// to ``RefusalHooks/connection`` without a socket.
+    public init(kind: ConnectionEvent, peerAddress: String?, remoteAddress: String?, httpVersion: HTTPProtocolVersion?) {
+        self.kind = kind
+        self.peerAddress = peerAddress
+        self.remoteAddress = remoteAddress
+        self.httpVersion = httpVersion
     }
 }

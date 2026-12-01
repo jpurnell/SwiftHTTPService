@@ -107,7 +107,9 @@ is a fixed `application/problem+json` body that never repeats anything the peer 
 begins with one). Forwarded information is believed only from a trusted peer. `ServiceConfiguration(connectionReuse:)`
 can ask for `.closeAfterResponse`, for clients that cannot reuse a connection. `HTTPServer(refusals:)` gives the
 transport's own refusals a body of the server's choosing (the status stays the transport's), and a record of each one (who
-asked and, when it was read, the request line, escaped and cut short) for the log, and
+asked and, when it was read, the request line, escaped and cut short) for the log, and `RefusalHooks(connection:)` is told,
+once per connection and with nothing the peer sent, of a TLS handshake that failed or a connection that closed before any
+request was read, and
 `HTTPServer(configuration:router:)` wires each route's own body bound to the transport.
 
 **Not supported, on purpose:** pipelining (the first request is answered with `Connection: close` and the second

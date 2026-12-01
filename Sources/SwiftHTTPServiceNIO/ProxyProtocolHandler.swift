@@ -7,15 +7,22 @@ import NIOConcurrencyHelpers
 import NIOCore
 import SwiftHTTPService
 
-/// Who a connection's client is, as far as the connection can tell: set once, by the PROXY protocol handler, and
-/// read by the handlers that build requests.
+/// What the handlers of one connection share: who its client is, as far as the connection can tell (set once, by the
+/// PROXY protocol handler, and read by the handlers that build requests), and whether it has read a request.
 final class ConnectionIdentity: Sendable {
     private let named = NIOLockedValueBox<String?>(nil)
+    private let requested = NIOLockedValueBox(false)
 
     /// The client a PROXY protocol header named, if one was read.
     var client: String? { named.withLockedValue { $0 } }
 
     func name(_ client: String?) { named.withLockedValue { $0 = client } }
+
+    /// Whether a request, or the refusal of one, has reached a handler on this connection.
+    var sawRequest: Bool { requested.withLockedValue { $0 } }
+
+    /// Notes that a request reached a handler: from here on the connection is not one that closed early.
+    func noteRequest() { requested.withLockedValue { $0 = true } }
 }
 
 extension ProxyHeader {
