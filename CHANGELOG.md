@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-30
+
+Additive: `RefusalHooks.connection` (failed TLS handshakes and connections closed before a request). No behavior change for a server that does not set it. Not consumed yet by any deployed server; the owner's remote door will count them next.
+
 ### Added
 - **`RefusalHooks.connection`**: a hook for the two connection-level events no request line ever reached, so a server can count them: `ConnectionEvent.tlsHandshakeFailed` (junk on the TLS port, a failed negotiation, or a close, reset or `Limits.idleTimeout` before the handshake finished) and `ConnectionEvent.closedEarly` (established, plaintext or TLS, and ended before any request was read). `ConnectionRecord` carries the kind, `peerAddress`, `remoteAddress` (the PROXY header's client, else the peer: the rules of `RefusalRecord`) and `httpVersion` (what TLS negotiated; nil for a failed handshake or plaintext). Nothing the peer sent is in it: no bytes, no error text, no server name, no certificate. Called at most once per connection, on its event loop. A connection that read a request, a refused one included, emits nothing here, nor does one refused as `busy`. **Additive and source compatible** (`connection:` is the last `RefusalHooks.init` parameter and defaults to nil): it implies a **minor** version bump (1.2.0). 14 new tests over real sockets (`ConnectionHookTests`); design note `project/plans/proposals/2026-11-30_ConnectionHook.md`.
 
@@ -603,7 +607,8 @@ First release: the core, the HTTP/1.1 transport and TLS through SwiftTLSKit.
   `../SwiftTLSKit`: the package now resolves on its own. SwiftTLSKit needed no new tag; 0.2.1 is the pin.
 - Adding `swift-nio-extras` resolves `swift-service-lifecycle` into the lockfile even though nothing links it.
 
-[Unreleased]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.0.0-beta.5...v1.0.0
 [1.0.0-beta.5]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.0.0-beta.4...v1.0.0-beta.5
