@@ -138,7 +138,9 @@ final class TestTLS: @unchecked Sendable {
 
     init(seed: UInt64 = 1, commonName: String = "Test Authority") throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("tls-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // Owner-only whatever the umask is: SwiftTLSKit refuses a private key in a directory others can write to.
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         chainPath = directory.appendingPathComponent("chain.pem").path
         keyPath = directory.appendingPathComponent("key.pem").path
         authority = try TestAuthority(commonName: commonName, generator: SeededGenerator(seed: seed))
