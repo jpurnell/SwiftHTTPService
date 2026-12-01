@@ -6,6 +6,9 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **`RefusalHooks.connection`**: a hook for the two connection-level events no request line ever reached, so a server can count them: `ConnectionEvent.tlsHandshakeFailed` (junk on the TLS port, a failed negotiation, or a close, reset or `Limits.idleTimeout` before the handshake finished) and `ConnectionEvent.closedEarly` (established, plaintext or TLS, and ended before any request was read). `ConnectionRecord` carries the kind, `peerAddress`, `remoteAddress` (the PROXY header's client, else the peer: the rules of `RefusalRecord`) and `httpVersion` (what TLS negotiated; nil for a failed handshake or plaintext). Nothing the peer sent is in it: no bytes, no error text, no server name, no certificate. Called at most once per connection, on its event loop. A connection that read a request, a refused one included, emits nothing here, nor does one refused as `busy`. **Additive and source compatible** (`connection:` is the last `RefusalHooks.init` parameter and defaults to nil): it implies a **minor** version bump (1.2.0). 14 new tests over real sockets (`ConnectionHookTests`); design note `project/plans/proposals/2026-11-30_ConnectionHook.md`.
+
 ### Documentation
 - Reconciled 2026-11-23 and rechecked against 1.1.0 on 2026-11-24 (Appendix A of SwiftMCPServer's `AdoptSwiftHTTPService.md`): the migration plan's section 4.4 verdict is struck through (SwiftMCPServer adoption is now planned); the master plan records the adoption status; README's SwiftTLSKit pin matches `Package.swift`; "private" is struck where the repositories are public (this kit and SwiftTLSKit, checked 2026-11-23); the Linux comment in `Package.swift` matches CI. An earlier version of this reconciliation said the 2026-11-14 soak had no recorded result. It has one (the master plan's soak entry and the 1.0.0 entry below), and that sentence is corrected.
 
