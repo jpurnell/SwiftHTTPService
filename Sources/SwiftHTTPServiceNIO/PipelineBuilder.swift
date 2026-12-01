@@ -22,12 +22,15 @@ enum PipelineBuilder {
             let operations = channel.pipeline.syncOperations
             let identity = ConnectionIdentity()
             guard let tls else {
+                try operations.addHandler(ConnectionWatch(server: context, identity: identity))
                 try addHTTP1(to: operations, context: context, identity: identity)
                 try addProxyProtocolHandler(to: operations, context: context, identity: identity)
                 return
             }
             // The identity current at this moment, so a connection after a reload gets the renewed one.
             try tls.addHandler(to: operations)
+            // Right behind TLS, so it sees the handshake's result and the end of the connection.
+            try operations.addHandler(ConnectionWatch(server: context, identity: identity))
             // Until the handshake is done there is no request to time, so the idle timeout bounds it: a peer
             // that opens a connection and says nothing does not hold a slot for ever.
             try operations.addHandler(HandshakeDeadline(timeout: context.configuration.limits.idleTimeout.timeAmount))

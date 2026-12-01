@@ -103,6 +103,7 @@ final class ConnectionHandler: ChannelInboundHandler, @unchecked Sendable {
     // MARK: Head validation
 
     private func begin(_ head: HTTPRequestHead, context: ChannelHandlerContext) {
+        identity.noteRequest()
         requestLine = (
             method: head.method.rawValue, target: head.uri, version: head.version.minor == 0 ? .http1_0 : .http1_1,
             forwardedFor: server.configuration.forwarding == .xForwardedFor ? head.headers[canonicalForm: "x-forwarded-for"].map(String.init) : [])
@@ -260,6 +261,7 @@ final class ConnectionHandler: ChannelInboundHandler, @unchecked Sendable {
     // MARK: Writing
 
     private func refuse(_ refusal: Refusal, context: ChannelHandlerContext) {
+        identity.noteRequest()
         cancelBodyTimer()
         context.triggerUserOutboundEvent(GuardSignal.discard, promise: nil)
         let peer = context.remoteAddress?.ipAddress
