@@ -4,7 +4,7 @@ import Testing
 @testable import SwiftHTTPService
 
 /// The secure-by-default header policy, as a pure function of a response and whether the server serves TLS.
-/// Expected values are the literals in `project/plans/proposals/SecurityHeaders.md` section 4.1, not read back from the code.
+/// Expected values are the literals in `SwiftHTTPService-project/plans/proposals/SecurityHeaders.md` section 4.1, not read back from the code.
 @Suite("Response header policy")
 struct ResponseHeaderPolicyTests {
 

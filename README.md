@@ -4,12 +4,12 @@ A small, safe kit for serving a JSON API over HTTP/1.1 and TLS.
 
 **Status:** 2.0.0 (2026-12-08; SwiftTLSKit 2.0.0: a TLS server offers X25519MLKEM768 and secp384r1 only unless it names another list, which can refuse a client 1.2.0 served; no source change is needed to move, see "Which TLS clients can connect"), previously 1.2.0 (2026-11-30; adds `RefusalHooks.connection`) and 1.1.0 (2026-11-23), ~~private~~ (the GitHub repository is public, checked 2026-11-23), feature complete for the workspace's hand-rolled servers; the API was frozen for the 1.0 line, 2.0.0 removes and reshapes none of it,
 and the package follows semantic versioning. How it got here (the API audit, an independent review, a multi-day soak, the beta in the consumers) is
-in `project/master_plan.md`. The core (request, response, problem, middleware, router, conditional requests, health route,
+in `SwiftHTTPService-project/master_plan.md`. The core (request, response, problem, middleware, router, conditional requests, health route,
 validated configuration, forms, cookies, redirects, streaming) and the transport (HTTP/1.1, and HTTP/2 over TLS, with
 trusted proxies, the PROXY protocol, refusal hooks and TLS reload) exist and are tested. `dashboard-server` has served on it
 since 2026-10-28 (a production host). a push-notification service and a host application have been migrated onto it (merged 2026-10-29; their deploys
 are the owner's, per each repository's runbook). macOS 14 or newer is what is run in production; Linux (Swift 6.2) builds and passes the full test suite in CI, run serially (see Continuous integration).
-Design: `project/plans/proposals/DesignProposal_SwiftHTTPService.md`.
+Design: `SwiftHTTPService-project/plans/proposals/DesignProposal_SwiftHTTPService.md`.
 
 ## What it is
 

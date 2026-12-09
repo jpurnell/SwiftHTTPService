@@ -5,7 +5,7 @@ This project follows the Design-First TDD workflow defined in `guidelines/`.
 ## Session Start
 
 Read documents in this order for full context recovery:
-1. `project/master_plan.md` — Vision and priorities
+1. `project/master_plan.md` (the planning companion; see below) — Vision and priorities
 2. `guidelines/rules/coding_rules.md` — Forbidden patterns, safety rules
 3. `guidelines/rules/test_driven_development.md` — Testing contract
 4. `guidelines/rules/correct_answers.md` — What an assertion must assert
@@ -57,3 +57,10 @@ Run `quality-gate` before every commit. All checks must pass.
 - Coding rules: `guidelines/rules/coding_rules.md`
 - TDD contract: `guidelines/rules/test_driven_development.md`
 - Session workflow: `guidelines/rules/session_workflow.md`
+
+## Companion repository
+
+The reasoning — master plan, proposals, checklists, summaries — lives in a separate **private**
+repository, `SwiftHTTPService-project`, cloned as a sibling of this one. It is not part of this repository.
+`project/` here is a symlink to it and is git-ignored, so nothing in it can be committed to this repository
+by accident. See `guidelines/rules/project_companion_repo.md`.

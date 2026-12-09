@@ -6,7 +6,7 @@ import SwiftHTTPService
 
 /// Every response the server writes carries the safe headers, whatever wrote it: a handler, the router, a middleware,
 /// a thrown error, a stream, or the transport's own refusal. Expected values are the literals of
-/// `project/plans/proposals/SecurityHeaders.md` section 4.1. HTTP/1.1, on the testing channel, so the bytes are the wire's.
+/// `SwiftHTTPService-project/plans/proposals/SecurityHeaders.md` section 4.1. HTTP/1.1, on the testing channel, so the bytes are the wire's.
 @Suite("Security headers on every response path (HTTP/1.1)")
 struct SecurityHeadersEveryPathTests {
 

@@ -12,3 +12,6 @@ guidelines/
 # Claude Code local settings (personal preferences, not shared)
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Companion repository (private); see rules/project_companion_repo.md
+project

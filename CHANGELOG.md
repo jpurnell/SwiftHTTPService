@@ -6,6 +6,9 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The planning documents moved out of this repository** into a private companion, `SwiftHTTPService-project`; references in the README and comments now name it, `CLAUDE.md` records the pairing, `project` is git-ignored, and `disclosure.enforcement` is `enforce`. No code change.
+
 ## [2.0.0] - 2026-12-08
 
 **A default changes, and it can refuse a client that connected to 1.2.0. That is why this is a major version.** No public type, function, property or case was removed, renamed or reshaped: everything that compiled against 1.2.0 compiles unchanged (`swift package diagnose-api-breaking-changes v1.2.0`: no breaking changes in either module). What changes is which TLS handshakes succeed when a server names nothing. It comes from SwiftTLSKit 2.0.0, which this release moves to and whose default it takes as it stands.

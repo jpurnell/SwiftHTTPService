@@ -21,7 +21,10 @@ enabledCheckers:
 # directory, finds none, and skips. A checker that skips is not a checker that passed.
 status:
   guidelinesPath: "."
-  masterPlanPath: project/master_plan.md
+  masterPlanPath: project/master_plan.md    # the git-ignored symlink to the sibling SwiftHTTPService-project
+
+disclosure:
+  enforcement: enforce    # off | advisory | enforce. See rules/public_by_construction.md
 
 consistency:
   corpusPath: ../corpus
