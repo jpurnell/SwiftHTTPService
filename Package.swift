@@ -37,7 +37,10 @@ let package = Package(
         // The owner's own, and only the transport target's: it loads and judges the server's TLS identity,
         // reloads a renewed certificate, and classifies a bind as exposed plaintext. Up to the next minor only: this kit's
         // API exposes its `ReloadMode` and `ReloadOutcome`, so a new SwiftTLSKit minor is moved to with a release of this kit.
-        .package(url: "git@github.com:jpurnell/SwiftTLSKit.git", .upToNextMinor(from: "1.1.0")),
+        .package(url: "git@github.com:jpurnell/SwiftTLSKit.git", .upToNextMinor(from: "2.0.0")),
+        // Test target only, and already in the graph through SwiftTLSKit: the key-exchange tests need a client that is not
+        // SwiftTLSKit's, offering groups SwiftTLSKit will not, to ask what the server refuses. The floor is SwiftTLSKit's.
+        .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.6"),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.3"),
     ],
     targets: [
@@ -86,6 +89,8 @@ let package = Package(
                 .product(name: "SwiftTLSKit", package: "SwiftTLSKit"),
                 // Test targets only: certificates generated when the tests run, so no key is checked in.
                 .product(name: "SwiftTLSKitTestSupport", package: "SwiftTLSKit"),
+                // Only for the bare client in the key-exchange tests (KeyExchangeGroupTests); never linked into the library.
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 // Only to pin down why the bridge is not used (ExtrasBridgeAssumptionTests); never linked into the library.
                 .product(name: "NIOHTTPTypesHTTP1", package: "swift-nio-extras"),
                 .product(name: "NIOHTTPTypes", package: "swift-nio-extras"),

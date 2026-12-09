@@ -1,5 +1,5 @@
 {
-  "originHash" : "54797d4899446ca067c0981e1cec2dc4a729e2f9cc8fc6f5279266b10bfe8d5e",
+  "originHash" : "95b47da8ec77a2ae69190710721c9f687dc9fa28fd61cde4f3bfadb1dbb5fa23",
   "pins" : [
     {
       "identity" : "swift-algorithms",
@@ -177,8 +177,8 @@
       "kind" : "remoteSourceControl",
       "location" : "git@github.com:jpurnell/SwiftTLSKit.git",
       "state" : {
-        "revision" : "296242c2f9fb764434556427fe80ab70425a97c4",
-        "version" : "1.1.0"
+        "revision" : "9177e01a40c69cc45d84c0e02f01ec83cd4c8c11",
+        "version" : "2.0.0"
       }
     }
   ],

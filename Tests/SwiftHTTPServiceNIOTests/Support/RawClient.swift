@@ -17,6 +17,8 @@ final class Collector: ChannelInboundHandler, @unchecked Sendable {
     let closed = NIOLockedValueBox(false)
     let negotiatedProtocol = NIOLockedValueBox<String?>(nil)
     let handshakeCompleted = NIOLockedValueBox(false)
+    /// The first error to reach the end of the pipeline, as text: for TLS, the library's own account of a failed handshake.
+    let firstError = NIOLockedValueBox<String?>(nil)
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         var buffer = unwrapInboundIn(data)
@@ -39,6 +41,7 @@ final class Collector: ChannelInboundHandler, @unchecked Sendable {
     }
 
     func errorCaught(context: ChannelHandlerContext, error: any Error) {
+        firstError.withLockedValue { if $0 == nil { $0 = String(describing: error) } }
         closed.withLockedValue { $0 = true }
         context.close(promise: nil)
     }
@@ -94,6 +97,7 @@ struct RawClient: Sendable {
     var isClosed: Bool { collector.closed.withLockedValue { $0 } }
     var negotiatedProtocol: String? { collector.negotiatedProtocol.withLockedValue { $0 } }
     var handshakeCompleted: Bool { collector.handshakeCompleted.withLockedValue { $0 } }
+    var firstError: String? { collector.firstError.withLockedValue { $0 } }
 
     /// Waits for a complete response, or nil on timeout.
     func response(timeout: Duration = .seconds(5)) async throws -> WireResponse? {

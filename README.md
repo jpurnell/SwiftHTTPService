@@ -2,8 +2,8 @@
 
 A small, safe kit for serving a JSON API over HTTP/1.1 and TLS.
 
-**Status:** 1.2.0 (2026-11-30; adds `RefusalHooks.connection`), previously 1.1.0 (2026-11-23), ~~private~~ (the GitHub repository is public, checked 2026-11-23), feature complete for the workspace's hand-rolled servers; the API is frozen for the 1.0 line
-and follows semantic versioning from here. How it got here (the API audit, an independent review, a multi-day soak, the beta in the consumers) is
+**Status:** 2.0.0 (2026-12-08; SwiftTLSKit 2.0.0: a TLS server offers X25519MLKEM768 and secp384r1 only unless it names another list, which can refuse a client 1.2.0 served; no source change is needed to move, see "Which TLS clients can connect"), previously 1.2.0 (2026-11-30; adds `RefusalHooks.connection`) and 1.1.0 (2026-11-23), ~~private~~ (the GitHub repository is public, checked 2026-11-23), feature complete for the workspace's hand-rolled servers; the API was frozen for the 1.0 line, 2.0.0 removes and reshapes none of it,
+and the package follows semantic versioning. How it got here (the API audit, an independent review, a multi-day soak, the beta in the consumers) is
 in `project/master_plan.md`. The core (request, response, problem, middleware, router, conditional requests, health route,
 validated configuration, forms, cookies, redirects, streaming) and the transport (HTTP/1.1, and HTTP/2 over TLS, with
 trusted proxies, the PROXY protocol, refusal hooks and TLS reload) exist and are tested. `dashboard-server` has served on it
@@ -64,7 +64,22 @@ await server.shutdown()                     // graceful: drains, then closes aft
 ```
 
 HTTP/1.1 over TCP, and over TLS (1.2 or newer) HTTP/2 as well, picked by ALPN (`ServiceConfiguration.protocols`
-narrows it to HTTP/1.1; plaintext is always HTTP/1.1, with no `h2c`). `ServiceConfiguration` holds the
+narrows it to HTTP/1.1; plaintext is always HTTP/1.1, with no `h2c`).
+
+**Which TLS clients can connect.** Unless told otherwise the server agrees to two key-exchange groups and no others:
+the post-quantum hybrid X25519MLKEM768, then secp384r1 (SwiftTLSKit's default, taken as it stands). **A client that
+offers neither cannot connect, and nor can any TLS 1.2 client without secp384r1**; each is refused in the handshake, and
+`RefusalHooks.connection` counts it as `tlsHandshakeFailed`. Through 1.2.0 such a client connected. A server with a
+recorded need to serve one names the list where it is built, beside a comment saying which client:
+`HTTPServer(configuration:router:keyExchangeGroups: .libraryDefault)` (or the `handler:` form), which is the TLS
+library's own list, x25519 and secp256r1 included. `server.keyExchangeGroups` is what a start-up log prints. Under
+TLS 1.2 the list is not the whole of it: a TLS 1.2 client without secp384r1 also needs the certificate to be on a
+curve it offers. Measured on one machine on 2026-12-08 (macOS 27.2): URLSession, a default SwiftTLSKit client and a
+swift-nio-ssl client with only secp384r1 connect to the default server, the first two on the hybrid; URLSession does
+not report the group, which was read from the wire. Browsers, curl, other OS versions and third-party clients were
+not tried: see the changelog for the table.
+
+`ServiceConfiguration` holds the
 certificate and key as **paths**; the identity is loaded, judged and reloaded by the owner's **SwiftTLSKit**:
 a missing or unreadable file, a key others can read, a key that does not match, an empty or invalid chain
 and an expired leaf each stop `start()` with `HTTPServerError.tlsIdentity(...)` carrying SwiftTLSKit's typed
@@ -132,7 +147,7 @@ function for a server that does not use this transport. These headers harden bro
 
 The core needs `swift-http-types` and nothing else. The transport adds Apple's `swift-nio` and
 `swift-nio-extras` (for `ServerQuiescingHelper`, which does the graceful shutdown), `swift-nio-http2` and the owner's
-**SwiftTLSKit** (`1.1.0`, by URL, up to the next minor; ~~private~~, the repository is public, checked 2026-11-23), of the transport target only. Its swift-crypto minimum is 5.1.2, which is therefore this package's.
+**SwiftTLSKit** (`2.0.0`, by URL, up to the next minor; ~~private~~, the repository is public, checked 2026-11-23), of the transport target only. Its swift-crypto minimum is 5.1.2, which is therefore this package's. A package that names both this kit and SwiftTLSKit moves the two requirements together. `swift-nio-ssl` is named in the manifest for the tests alone.
 Resolving `swift-nio-extras` also resolves its own dependencies, one of which, `swift-service-lifecycle`, is
 the Swift Server Workgroup's and not Apple's; nothing in this package links it.
 

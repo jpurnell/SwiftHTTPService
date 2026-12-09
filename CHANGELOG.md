@@ -6,6 +6,52 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-08
+
+**A default changes, and it can refuse a client that connected to 1.2.0. That is why this is a major version.** No public type, function, property or case was removed, renamed or reshaped: everything that compiled against 1.2.0 compiles unchanged (`swift package diagnose-api-breaking-changes v1.2.0`: no breaking changes in either module). What changes is which TLS handshakes succeed when a server names nothing. It comes from SwiftTLSKit 2.0.0, which this release moves to and whose default it takes as it stands.
+
+### Breaking: a TLS server that names no key-exchange groups offers X25519MLKEM768 and secp384r1 only
+Through 1.2.0 the server offered the TLS library's own list (swift-nio-ssl 2.37: X25519MLKEM768, x25519, secp256r1, secp384r1). From this release `HTTPServer(configuration:handler:refusals:)` and `HTTPServer(configuration:router:middleware:refusals:)` build their TLS context with SwiftTLSKit's default, `KeyExchangeGroups.postQuantumHybridAndP384`: the post-quantum hybrid, then secp384r1, and nothing else. The minimum TLS version is unchanged (1.2). **Who can no longer connect to a server that names no list:**
+- **a client that offers neither X25519MLKEM768 nor secp384r1**, for example one with only x25519 and secp256r1;
+- **any TLS 1.2 client that does not offer secp384r1.** TLS 1.2 has no hybrid, so there it is secp384r1 or nothing.
+
+Each is refused in the handshake with a `handshake_failure` alert, before a request is read; `RefusalHooks.connection` is told `ConnectionEvent.tlsHandshakeFailed`, so a server that counts those sees it. Plaintext servers are not affected.
+
+Why the default was taken and not widened: the owner's cryptography rule (adopted 2026-12-08) treats the 256-bit curves as at risk and sets the TLS group list to X25519MLKEM768 and secp384r1, with a wider list "only for a recorded client that needs it". This kit serves the owner's own services, so the rule's list is the default and the exception is something a host writes down where it builds its server (below).
+
+**What was measured on 2026-12-08, on one machine (macOS 27.2, arm64), and nothing wider than that:**
+
+| Client | Against the default server | How it was observed |
+|---|---|---|
+| URLSession | connects: TLS 1.3, `TLS_AES_256_GCM_SHA384`, HTTP/2, key exchange **X25519MLKEM768**, no HelloRetryRequest. Its ClientHello offered X25519MLKEM768, x25519, secp256r1, secp384r1 and secp521r1, with shares for X25519MLKEM768 and x25519 | version and cipher suite from `URLSessionTaskMetrics`; **URLSession does not report the group**, so it and the offer were read from the hellos through a loopback relay |
+| SwiftTLSKit 2.0.0 client, default context | connects: TLS 1.3, X25519MLKEM768 | ServerHello `key_share` on the wire (swift-nio-ssl does not report the group either) |
+| swift-nio-ssl client offering only secp384r1 | connects: TLS 1.3, secp384r1 | as above |
+| swift-nio-ssl client offering only x25519 and secp256r1 | **refused** (`handshake_failure`); served when the server names `.libraryDefault` | the client's error, the connection hook |
+| swift-nio-ssl client capped at TLS 1.2, offering secp384r1 | connects: TLS 1.2, secp384r1 | ServerKeyExchange on the wire |
+| swift-nio-ssl client capped at TLS 1.2, without secp384r1 | **refused**; with `.libraryDefault` still refused while the leaf is on P-384, served once the leaf is on P-256 | as above |
+
+**Not measured:** browsers; URLSession on any other OS version (SwiftTLSKit's changelog records macOS 15 and 27 connecting to these two groups on 2026-12-07); curl; any third-party MCP client; anything on Linux (the URLSession test needs Security.framework and is compiled only on Apple platforms). A client outside the table connects if it offers either group, and that has not been surveyed. **Check the clients of a service before moving it to this release, or name `.libraryDefault` for it and record why.**
+
+### Added
+- **A host can choose the list**: `HTTPServer(configuration:handler:refusals:keyExchangeGroups:)` and `HTTPServer(configuration:router:middleware:refusals:keyExchangeGroups:)` take SwiftTLSKit's `KeyExchangeGroups`, passed through unchanged, so `.libraryDefault` (the TLS library's list, the one 1.2.0 offered) is the way back and `.postQuantumHybridAndP384` says the default out loud. They are new initializers beside the existing ones, whose signatures are untouched. The list is kept across `reloadTLS`.
+
+  ```swift
+  import SwiftTLSKit
+  // Recorded need: <which client> offers x25519 and secp256r1 only.
+  let server = HTTPServer(configuration: configuration, router: router, keyExchangeGroups: .libraryDefault)
+  ```
+- `HTTPServer.keyExchangeGroups`: the list a server offers (nil for plaintext), for a start-up log; its `description` names the groups.
+- **Under TLS 1.2 the list is not the whole of it.** There a client's group list is also the list of curves it accepts a certificate on (RFC 8422 §5.1.1). A TLS 1.2 client without secp384r1 cannot be served a P-384 leaf on any list, and needs `.libraryDefault` *and* a leaf on a curve it offers. Under TLS 1.3 the two are independent: a P-256 leaf is served over the hybrid. Nothing here changes which certificate a server holds.
+- 11 tests of real handshakes on loopback (`KeyExchangeGroupTests`, `URLSessionKeyExchangeTests`): every row of the table above, plus what `keyExchangeGroups` reports. The group is read from the server's hello by a small reader in the tests' support (`TLSWire`), and URLSession's hellos through a relay that changes nothing (`WireRelay`).
+
+### Changed
+- **SwiftTLSKit `.upToNextMinor(from: "2.0.0")`** (was `from: "1.1.0"`), resolved to 2.0.0. A package that depends on this kit and on SwiftTLSKit directly must move both requirements together: 1.x of this kit needs SwiftTLSKit 1.1.x, this release needs 2.0.x, and no version satisfies a mix.
+- `swift-nio-ssl` (`from: "2.37.6"`, SwiftTLSKit's own floor) is named in the manifest for the test target only, for the bare client above. It was already in the graph; the library targets do not link it directly, as before.
+- **Tests on SwiftTLSKit 2.0.0's test support, which issues P-384 authorities and leaves unless a curve is named:** all 608 existing tests passed unchanged on the first run, because none had a fingerprint, pin, serial or key from a seeded default written down as a literal (each reads `certificateSHA256` from the leaf it just issued). Nothing was re-pinned and no assertion was loosened. The suite's certificates are now P-384. One new test asks for a P-256 leaf by name (`keyCurve: .p256`), because it is about what a TLS 1.2 client without secp384r1 needs.
+
+### Not changed, and worth knowing
+- **The minimum TLS version is still 1.2.** The cryptography rule's default is TLS 1.3, with 1.2 for a recorded client; this release does not raise the floor, and no API here lets a host raise it. That is a separate decision with its own set of refused clients.
+
 ### Fixed
 - **The TLS test helper (`TestTLS`) no longer depends on the machine's umask.** It made its temporary directory with the default mode, so on a host with `umask 002` (a Linux host, Linux) SwiftTLSKit refused the key ("the directory ... has mode 0775") and five TLS tests failed with no fault in the package. The directory is now created `0700`, with a test that runs it under `umask 002`. Test code only; no change to the library.
 
@@ -610,7 +656,8 @@ First release: the core, the HTTP/1.1 transport and TLS through SwiftTLSKit.
   `../SwiftTLSKit`: the package now resolves on its own. SwiftTLSKit needed no new tag; 0.2.1 is the pin.
 - Adding `swift-nio-extras` resolves `swift-service-lifecycle` into the lockfile even though nothing links it.
 
-[Unreleased]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftHTTPService/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.0.0-beta.5...v1.0.0

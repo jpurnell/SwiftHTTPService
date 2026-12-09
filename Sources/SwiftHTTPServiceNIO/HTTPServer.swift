@@ -61,6 +61,44 @@ public struct BoundAddress: Sendable, Hashable {
 /// unanswered over TLS; see ``Limits/maximumConnections``). Requests that could be read two ways (a `Content-Length`
 /// with a `Transfer-Encoding`, a duplicate or malformed `Content-Length`, folded or malformed headers) are
 /// refused. See ``ConnectionHandler`` for what is deliberately not supported.
+///
+/// ## Which TLS clients can connect
+///
+/// Over TLS the server speaks TLS 1.2 and 1.3 and, unless it is told otherwise, agrees to two key-exchange groups
+/// and no others: the post-quantum hybrid X25519MLKEM768, then secp384r1. That is SwiftTLSKit's default
+/// (`KeyExchangeGroups.postQuantumHybridAndP384`), taken as it stands. **Two kinds of client can therefore not
+/// connect to a server that names no list:**
+///
+/// - a client that offers neither X25519MLKEM768 nor secp384r1, for example one that has only x25519 and secp256r1;
+/// - any TLS 1.2 client that does not offer secp384r1. TLS 1.2 has no hybrid, so there it is secp384r1 or nothing.
+///
+/// Each is refused in the handshake with a `handshake_failure` alert, before any request is read, and
+/// ``RefusalHooks/connection`` is told of a ``ConnectionEvent/tlsHandshakeFailed``. Through 1.2.0 the server offered
+/// the TLS library's own list, which also has x25519 and secp256r1, and such a client connected.
+///
+/// A server with a recorded need to serve such a client names the list where it is built, with
+/// ``init(configuration:handler:refusals:keyExchangeGroups:)`` or
+/// ``init(configuration:router:middleware:refusals:keyExchangeGroups:)``:
+///
+/// ```swift
+/// import SwiftHTTPService
+/// import SwiftHTTPServiceNIO
+/// import SwiftTLSKit
+///
+/// let tls = TLSFiles(certificateChainPath: "/etc/service/chain.pem", privateKeyPath: "/etc/service/key.pem")
+/// // Recorded need: the 2019 kiosk firmware offers x25519 and secp256r1 only.
+/// let server = HTTPServer(
+///     configuration: try ServiceConfiguration(host: "0.0.0.0", port: 8443, tls: tls),
+///     handler: { _ in try .json(["hello": "world"]) },
+///     keyExchangeGroups: .libraryDefault)
+/// print(server.keyExchangeGroups?.description ?? "plaintext")
+/// // Prints "the TLS library's default groups"
+/// ```
+///
+/// Under TLS 1.2 the list is not the whole of it: there a client's group list is also the list of curves it accepts
+/// a certificate on (RFC 8422, section 5.1.1). A TLS 1.2 client without secp384r1 cannot be served a certificate
+/// whose key is on P-384 whatever list the server names, and needs a leaf on a curve it does offer. Under TLS 1.3 the
+/// certificate's curve and the key-exchange group are independent.
 public final class HTTPServer: Sendable {
     private struct Running {
         let group: MultiThreadedEventLoopGroup
@@ -80,6 +118,8 @@ public final class HTTPServer: Sendable {
     }
 
     private let context: ServerContext
+    /// The list a host named, or nil for SwiftTLSKit's default, whatever that is in the version resolved.
+    private let namedKeyExchangeGroups: KeyExchangeGroups?
     private let lifecycle = NIOLockedValueBox<Lifecycle>(.new)
 
     /// Creates a server. Nothing is opened until ``start()``.
@@ -91,6 +131,27 @@ public final class HTTPServer: Sendable {
     ///     By default nothing, and the fixed bodies stand.
     public init(configuration: ServiceConfiguration, handler: @escaping Handler, refusals: RefusalHooks = RefusalHooks()) {
         self.context = ServerContext(configuration: configuration, handler: handler, refusals: refusals)
+        self.namedKeyExchangeGroups = nil
+    }
+
+    /// Creates a server that names the key-exchange groups it agrees to over TLS. Nothing is opened until ``start()``.
+    ///
+    /// ``init(configuration:handler:refusals:)`` is the same server with SwiftTLSKit's default list, which is
+    /// X25519MLKEM768 then secp384r1. Name `.libraryDefault` here only for a recorded client that has neither, and
+    /// say which client beside it: see "Which TLS clients can connect" on ``HTTPServer``.
+    ///
+    /// - Parameters:
+    ///   - configuration: The validated configuration.
+    ///   - handler: Called once per request, after the request has been read and validated.
+    ///   - refusals: What to do about the transport's own refusals. By default nothing.
+    ///   - keyExchangeGroups: The groups offered over TLS, kept across ``reloadTLS(_:)``. It has no effect on a
+    ///     server whose configuration has no TLS identity.
+    public init(
+        configuration: ServiceConfiguration, handler: @escaping Handler, refusals: RefusalHooks = RefusalHooks(),
+        keyExchangeGroups: KeyExchangeGroups
+    ) {
+        self.context = ServerContext(configuration: configuration, handler: handler, refusals: refusals)
+        self.namedKeyExchangeGroups = keyExchangeGroups
     }
 
     /// Creates a server for a ``Router``, wiring its per-route body bounds to the transport.
@@ -109,6 +170,30 @@ public final class HTTPServer: Sendable {
         self.context = ServerContext(
             configuration: configuration, handler: wrap(router.handler, with: middleware), refusals: refusals,
             routeBodyLimit: { method, target in router.maximumBodyBytes(for: method, target: target) })
+        self.namedKeyExchangeGroups = nil
+    }
+
+    /// Creates a server for a ``Router`` that names the key-exchange groups it agrees to over TLS.
+    ///
+    /// ``init(configuration:router:middleware:refusals:)`` is the same server with SwiftTLSKit's default list, which
+    /// is X25519MLKEM768 then secp384r1. Name `.libraryDefault` here only for a recorded client that has neither, and
+    /// say which client beside it: see "Which TLS clients can connect" on ``HTTPServer``.
+    ///
+    /// - Parameters:
+    ///   - configuration: The validated configuration.
+    ///   - router: The routes.
+    ///   - middleware: Layers around the whole router, the first outermost.
+    ///   - refusals: What to do about the transport's own refusals. By default nothing.
+    ///   - keyExchangeGroups: The groups offered over TLS, kept across ``reloadTLS(_:)``. It has no effect on a
+    ///     server whose configuration has no TLS identity.
+    public init(
+        configuration: ServiceConfiguration, router: Router, middleware: [Middleware] = [], refusals: RefusalHooks = RefusalHooks(),
+        keyExchangeGroups: KeyExchangeGroups
+    ) {
+        self.context = ServerContext(
+            configuration: configuration, handler: wrap(router.handler, with: middleware), refusals: refusals,
+            routeBodyLimit: { method, target in router.maximumBodyBytes(for: method, target: target) })
+        self.namedKeyExchangeGroups = keyExchangeGroups
     }
 
     /// The policy that decides which safe headers every response carries (see ``ResponseHeaderPolicy``).
@@ -116,6 +201,25 @@ public final class HTTPServer: Sendable {
     /// The kit has no logger of its own, so a server whose owner turned the policy off says so here: print
     /// ``ResponseHeaderPolicy/optOutReason`` at start, when it is not nil.
     public var responseHeaderPolicy: ResponseHeaderPolicy { context.configuration.responseHeaders }
+
+    /// The key-exchange groups this server agrees to over TLS, most preferred first, or nil if it serves plaintext.
+    ///
+    /// The list named when the server was made, or SwiftTLSKit's default. The kit has no logger of its own, so a
+    /// server prints this at start: its `description` is the groups by name. A client that offers none of them is
+    /// refused in the handshake (see "Which TLS clients can connect" on ``HTTPServer``).
+    public var keyExchangeGroups: KeyExchangeGroups? {
+        guard context.overTLS else { return nil }
+        return tlsOptions.keyExchangeGroups
+    }
+
+    /// How the TLS context is configured, apart from its identity. The group list is SwiftTLSKit's own default unless
+    /// the host named one: the default is inherited, not copied, so it is whatever the resolved SwiftTLSKit says.
+    private var tlsOptions: ServerTLSOptions {
+        var options = ServerTLSOptions(
+            minimumVersion: .tls12, applicationProtocols: ProtocolNegotiation.offer(for: context.configuration.protocols))
+        if let namedKeyExchangeGroups { options.keyExchangeGroups = namedKeyExchangeGroups }
+        return options
+    }
 
     /// Opens the listening socket and starts serving.
     ///
@@ -134,7 +238,7 @@ public final class HTTPServer: Sendable {
             do throws(ServerIdentityError) {
                 tls = try ReloadableServerTLS(
                     identity: ServerIdentity(certificateChainPath: files.certificateChainPath, privateKeyPath: files.privateKeyPath),
-                    options: ServerTLSOptions(minimumVersion: .tls12, applicationProtocols: ProtocolNegotiation.offer(for: configuration.protocols)),
+                    options: tlsOptions,
                     now: { Date() })
             } catch {
                 lifecycle.withLockedValue { $0 = .new }
