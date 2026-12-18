@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-18
+
+### Fixed
+- **The package builds against swift-http-types 1.9.0.** That release added its own public `HTTPVersion` to `HTTPTypes`, and `ConnectionHandler.swift` and `DirectHandlerTests.swift` import both `HTTPTypes` and `NIOHTTP1`, which has always had one, so the bare name was ambiguous ("'HTTPVersion' is ambiguous for type lookup") and any build that resolved swift-http-types 1.9.0 failed. The manifest allows `from: "1.3.0"`, so a consumer's full `swift package update` pulled it in. Both uses now name `NIOHTTP1.HTTPVersion`. It compiles unchanged against 1.8.0 and earlier. No public API changed. `Package.resolved` moves swift-http-types 1.8.0 to 1.9.0; 250 and 369 tests pass.
+
 ### Changed
 - **The planning documents moved out of this repository** into a private companion, `SwiftHTTPService-project`; references in the README and comments now name it, `CLAUDE.md` records the pairing, `project` is git-ignored, and `disclosure.enforcement` is `enforce`. No code change.
 
@@ -659,7 +664,8 @@ First release: the core, the HTTP/1.1 transport and TLS through SwiftTLSKit.
   `../SwiftTLSKit`: the package now resolves on its own. SwiftTLSKit needed no new tag; 0.2.1 is the pin.
 - Adding `swift-nio-extras` resolves `swift-service-lifecycle` into the lockfile even though nothing links it.
 
-[Unreleased]: https://github.com/jpurnell/SwiftHTTPService/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftHTTPService/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/jpurnell/SwiftHTTPService/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/jpurnell/SwiftHTTPService/compare/v1.0.0...v1.1.0

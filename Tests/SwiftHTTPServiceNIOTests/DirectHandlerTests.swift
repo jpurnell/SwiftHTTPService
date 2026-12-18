@@ -82,7 +82,7 @@ struct DirectHandlerTests {
     }
 
     private func head(
-        _ fields: [(String, String)], version: HTTPVersion = .http1_1, method: HTTPMethod = .POST, uri: String = "/a"
+        _ fields: [(String, String)], version: NIOHTTP1.HTTPVersion = .http1_1, method: HTTPMethod = .POST, uri: String = "/a"
     ) -> HTTPServerRequestPart {
         var headers = HTTPHeaders()
         for (name, value) in fields { headers.add(name: name, value: value) }

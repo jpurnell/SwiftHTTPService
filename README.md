@@ -2,7 +2,7 @@
 
 A small, safe kit for serving a JSON API over HTTP/1.1 and TLS.
 
-**Status:** 2.0.0 (2026-12-08; SwiftTLSKit 2.0.0: a TLS server offers X25519MLKEM768 and secp384r1 only unless it names another list, which can refuse a client 1.2.0 served; no source change is needed to move, see "Which TLS clients can connect"), previously 1.2.0 (2026-11-30; adds `RefusalHooks.connection`) and 1.1.0 (2026-11-23), ~~private~~ (the GitHub repository is public, checked 2026-11-23), feature complete for the workspace's hand-rolled servers; the API was frozen for the 1.0 line, 2.0.0 removes and reshapes none of it,
+**Status:** 2.0.1 (2026-12-18; builds against swift-http-types 1.9.0, which added its own `HTTPVersion`; no API change), previously 2.0.0 (2026-12-08; SwiftTLSKit 2.0.0: a TLS server offers X25519MLKEM768 and secp384r1 only unless it names another list, which can refuse a client 1.2.0 served; no source change is needed to move, see "Which TLS clients can connect"), previously 1.2.0 (2026-11-30; adds `RefusalHooks.connection`) and 1.1.0 (2026-11-23), ~~private~~ (the GitHub repository is public, checked 2026-11-23), feature complete for the workspace's hand-rolled servers; the API was frozen for the 1.0 line, 2.0.0 removes and reshapes none of it,
 and the package follows semantic versioning. How it got here (the API audit, an independent review, a multi-day soak, the beta in the consumers) is
 in `SwiftHTTPService-project/master_plan.md`. The core (request, response, problem, middleware, router, conditional requests, health route,
 validated configuration, forms, cookies, redirects, streaming) and the transport (HTTP/1.1, and HTTP/2 over TLS, with

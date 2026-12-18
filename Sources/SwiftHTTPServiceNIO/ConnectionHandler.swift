@@ -194,7 +194,7 @@ final class ConnectionHandler: ChannelInboundHandler, @unchecked Sendable {
             expectsBody: chunked || (declaredLength ?? 0) > 0, expectsContinue: expectsContinue))
     }
 
-    private static func isAtLeast11(_ version: HTTPVersion) -> Bool {
+    private static func isAtLeast11(_ version: NIOHTTP1.HTTPVersion) -> Bool {
         version.major > 1 || (version.major == 1 && version.minor >= 1)
     }
 
